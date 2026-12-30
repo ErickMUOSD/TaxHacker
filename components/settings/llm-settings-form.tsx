@@ -6,7 +6,7 @@ import { FormError } from "@/components/forms/error"
 import { FormSelect, FormTextarea } from "@/components/forms/simple"
 import { Button } from "@/components/ui/button"
 import { Card, CardTitle } from "@/components/ui/card"
-import { PROVIDERS } from "@/lib/llm-providers"
+import { DEFAULT_PROVIDER_ORDER, PROVIDERS } from "@/lib/llm-providers"
 import { DEFAULT_PREVIEW_FORMAT } from "@/lib/previews/format"
 import { Field } from "@/prisma/client"
 import type { DragEndEvent } from "@dnd-kit/core"
@@ -17,12 +17,9 @@ import Link from "next/link"
 import { useActionState, useState } from "react"
 
 function getInitialProviderOrder(settings: Record<string, string>) {
-  let order: string[] = []
-  if (!settings.llm_providers) {
-    order = ["openai", "google", "mistral", "openai_compatible"]
-  } else {
-    order = settings.llm_providers.split(",").map((p) => p.trim())
-  }
+  const saved = settings.llm_providers ? settings.llm_providers.split(",").map((p) => p.trim()) : []
+  // Providers added after the order was saved go last
+  const order = [...saved, ...DEFAULT_PROVIDER_ORDER]
   // Remove duplicates and keep only valid providers
   return order.filter((key, idx) => PROVIDERS.some((p) => p.key === key) && order.indexOf(key) === idx)
 }
@@ -41,13 +38,14 @@ export default function LLMSettingsForm({
 
   // Controlled values for each provider
   const [providerValues, setProviderValues] = useState(() => {
-    const values: Record<string, { apiKey: string; model: string; baseUrl: string; maxConcurrency: string }> = {}
+    const values: Record<string, { apiKey: string; model: string; baseUrl: string; maxConcurrency: string; enabled: string }> = {}
     PROVIDERS.forEach((provider) => {
       values[provider.key] = {
-        apiKey: settings[provider.apiKeyName],
+        apiKey: provider.apiKeyName ? settings[provider.apiKeyName] : "",
         model: settings[provider.modelName] || provider.defaultModelName,
         baseUrl: provider.baseUrlName ? settings[provider.baseUrlName] || provider.defaultBaseUrl || "" : "",
         maxConcurrency: settings[provider.maxConcurrencyName] || "1",
+        enabled: (provider.enabledName && settings[provider.enabledName]) || "false",
       }
     })
     return values
@@ -55,7 +53,7 @@ export default function LLMSettingsForm({
 
   function handleProviderValueChange(
     providerKey: string,
-    field: "apiKey" | "model" | "baseUrl" | "maxConcurrency",
+    field: "apiKey" | "model" | "baseUrl" | "maxConcurrency" | "enabled",
     value: string
   ) {
     setProviderValues((prev) => ({
@@ -171,10 +169,10 @@ export default function LLMSettingsForm({
 type DndProviderBlocksProps = {
   providerOrder: string[]
   setProviderOrder: React.Dispatch<React.SetStateAction<string[]>>
-  providerValues: Record<string, { apiKey: string; model: string; baseUrl: string; maxConcurrency: string }>
+  providerValues: Record<string, { apiKey: string; model: string; baseUrl: string; maxConcurrency: string; enabled: string }>
   handleProviderValueChange: (
     providerKey: string,
-    field: "apiKey" | "model" | "baseUrl" | "maxConcurrency",
+    field: "apiKey" | "model" | "baseUrl" | "maxConcurrency" | "enabled",
     value: string
   ) => void
 }
@@ -217,10 +215,10 @@ type SortableProviderBlockProps = {
   id: string
   idx: number
   providerKey: string
-  value: { apiKey: string; model: string; baseUrl: string; maxConcurrency: string }
+  value: { apiKey: string; model: string; baseUrl: string; maxConcurrency: string; enabled: string }
   handleValueChange: (
     providerKey: string,
-    field: "apiKey" | "model" | "baseUrl" | "maxConcurrency",
+    field: "apiKey" | "model" | "baseUrl" | "maxConcurrency" | "enabled",
     value: string
   ) => void
 }
@@ -295,14 +293,28 @@ function SortableProviderBlock({ id, idx, providerKey, value, handleValueChange 
         </Button>
       </div>
       <div className="flex flex-row gap-4 items-center">
-        <input
-          type="text"
-          name={provider.apiKeyName}
-          value={value.apiKey}
-          onChange={(e) => handleValueChange(provider.key, "apiKey", e.target.value)}
-          className="flex-1 border rounded px-2 py-1"
-          placeholder={provider.baseUrlName ? "API key (optional)" : "API key"}
-        />
+        {provider.apiKeyName && (
+          <input
+            type="text"
+            name={provider.apiKeyName}
+            value={value.apiKey}
+            onChange={(e) => handleValueChange(provider.key, "apiKey", e.target.value)}
+            className="flex-1 border rounded px-2 py-1"
+            placeholder={provider.baseUrlName ? "API key (optional)" : "API key"}
+          />
+        )}
+        {provider.enabledName && (
+          <select
+            name={provider.enabledName}
+            value={value.enabled}
+            onChange={(e) => handleValueChange(provider.key, "enabled", e.target.value)}
+            className="flex-1 border rounded px-2 py-1 bg-background"
+            aria-label={`Use ${provider.label}`}
+          >
+            <option value="false">Disabled</option>
+            <option value="true">Enabled</option>
+          </select>
+        )}
         <input
           type="text"
           name={provider.modelName}
@@ -345,6 +357,14 @@ function SortableProviderBlock({ id, idx, providerKey, value, handleValueChange 
         <p className="text-sm text-red-500 flex flex-row items-start gap-1">
           <X className="w-4 h-4 flex-shrink-0 mt-0.5" /> {testState.message}
         </p>
+      )}
+      {!provider.apiKeyName && (
+        <small className="text-muted-foreground">
+          Runs the Claude Code CLI on the server with its own credentials; no key is stored here.{" "}
+          <a href={provider.help.url} target="_blank" className="underline">
+            {provider.help.label}
+          </a>
+        </small>
       )}
       {provider.apiDoc && (
         <small className="text-muted-foreground">

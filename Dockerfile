@@ -54,6 +54,9 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     libwebp-dev \
     openssl \
     postgresql-client
+# Used by the "Claude (Claude Code CLI)" LLM provider
+RUN --mount=type=cache,target=/root/.npm \
+    npm install -g @anthropic-ai/claude-code@2.1.354
 WORKDIR /app
 RUN mkdir -p /app/data /app/upload
 

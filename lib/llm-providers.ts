@@ -1,12 +1,15 @@
 export interface ProviderMeta {
   key: string
   label: string
-  apiKeyName: string
+  /** Absent when the provider resolves credentials on the server, outside the app. */
+  apiKeyName?: string
   modelName: string
   defaultModelName: string
   baseUrlName?: string
   defaultBaseUrl?: string
   maxConcurrencyName: string
+  /** Setting that must be "true" before the provider is used. */
+  enabledName?: string
   apiDoc: string
   apiDocLabel: string
   placeholder: string
@@ -81,4 +84,29 @@ export const PROVIDERS: ProviderMeta[] = [
     },
     logo: "/logo/openai.svg",
   },
+  {
+    key: "claude_cli",
+    label: "Claude (Claude Code CLI)",
+    modelName: "claude_cli_model_name",
+    defaultModelName: "claude-opus-5-6",
+    maxConcurrencyName: "claude_cli_max_concurrency",
+    enabledName: "claude_cli_enabled",
+    apiDoc: "",
+    apiDocLabel: "",
+    placeholder: "",
+    help: {
+      url: "https://code.claude.com/docs/en/authentication",
+      label: "Claude Code authentication",
+    },
+    logo: "/logo/claude-cli.svg",
+  },
 ]
+
+export const DEFAULT_PROVIDER_ORDER = PROVIDERS.map((provider) => provider.key)
+
+/** Whether a provider has what it needs to receive requests. */
+export function isProviderConfigured(config: { provider: string; apiKey: string; baseUrl?: string }): boolean {
+  if (config.provider === "claude_cli") return true // only listed once enabled; credentials live in the CLI
+  if (config.provider === "openai_compatible") return Boolean(config.baseUrl)
+  return Boolean(config.apiKey)
+}

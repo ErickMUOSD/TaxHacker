@@ -19,6 +19,7 @@ export async function selfHostedGetStartedAction(formData: FormData) {
     "mistral_api_key",
     "openai_compatible_api_key",
     "openai_compatible_base_url",
+    "claude_cli_enabled",
   ]
 
   for (const key of apiKeys) {

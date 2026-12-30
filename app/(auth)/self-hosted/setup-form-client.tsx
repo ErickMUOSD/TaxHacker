@@ -49,25 +49,35 @@ export default function SelfHostedSetupFormClient({ defaultProvider, defaultApiK
           currencies={DEFAULT_CURRENCIES}
         />
       </div>
-      <div>
-        <FormInput
-          title={`${selected.label} API Key`}
-          name={selected.apiKeyName}
-          value={apiKey ?? ""}
-          onChange={e => {
-            setApiKey(e.target.value)
-            userTyped.current = true
-          }}
-          placeholder={selected.placeholder}
-        />
-        <small className="text-xs text-muted-foreground flex justify-center mt-2">
-          Get key from
-          {"\u00A0"}
+      {selected.apiKeyName ? (
+        <div>
+          <FormInput
+            title={`${selected.label} API Key`}
+            name={selected.apiKeyName}
+            value={apiKey ?? ""}
+            onChange={e => {
+              setApiKey(e.target.value)
+              userTyped.current = true
+            }}
+            placeholder={selected.placeholder}
+          />
+          <small className="text-xs text-muted-foreground flex justify-center mt-2">
+            Get key from
+            {"\u00A0"}
+            <a href={selected.help.url} target="_blank" className="underline">
+              {selected.help.label}
+            </a>
+          </small>
+        </div>
+      ) : (
+        <small className="text-xs text-muted-foreground">
+          {selected.enabledName && <input type="hidden" name={selected.enabledName} value="true" />}
+          Uses the credentials of the Claude Code CLI installed on the server.{" "}
           <a href={selected.help.url} target="_blank" className="underline">
             {selected.help.label}
           </a>
         </small>
-      </div>
+      )}
       {selected.baseUrlName && (
         <div>
           <FormInput

@@ -2,6 +2,8 @@ import { withSentryConfig } from "@sentry/nextjs"
 import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
+  // Hosts other than localhost allowed to use `next dev`, e.g. a LAN IP to test from a phone (comma-separated)
+  allowedDevOrigins: process.env.DEV_ORIGINS?.split(",").filter(Boolean),
   images: {
     unoptimized: true, // FIXME: bug on prod, images always empty, investigate later
   },
