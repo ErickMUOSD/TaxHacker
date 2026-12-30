@@ -1,7 +1,7 @@
 import { LLMProvider } from "@/ai/providers/llmProvider"
 import config from "@/lib/config"
 import { prisma } from "@/lib/db"
-import { PROVIDERS } from "@/lib/llm-providers"
+import { DEFAULT_PROVIDER_ORDER, isProviderConfigured, PROVIDERS } from "@/lib/llm-providers"
 import { cache } from "react"
 
 export type SettingsMap = Record<string, string>
@@ -17,6 +17,9 @@ export const SELF_HOSTED_ONLY_SETTINGS = [
   "openai_compatible_api_key",
   "openai_compatible_model_name",
   "openai_compatible_base_url",
+  "claude_cli_enabled",
+  "claude_cli_model_name",
+  "claude_cli_max_concurrency",
   "openai_max_concurrency",
   "google_max_concurrency",
   "mistral_max_concurrency",
@@ -40,7 +43,7 @@ function parseConcurrency(raw: string | undefined): number {
  */
 export function getLLMSettings(settings: SettingsMap) {
   if (config.selfHosted.isEnabled) {
-    const priorities = (settings.llm_providers || "openai,google,mistral,openai_compatible")
+    const priorities = (settings.llm_providers || DEFAULT_PROVIDER_ORDER.join(","))
       .split(",")
       .map((p) => p.trim())
       .filter(Boolean)
@@ -81,6 +84,15 @@ export function getLLMSettings(settings: SettingsMap) {
             maxConcurrency: parseConcurrency(settings.openai_compatible_max_concurrency),
           }
         }
+        if (provider === "claude_cli" && settings.claude_cli_enabled === "true") {
+          const providerMeta = PROVIDERS.find((p) => p.key === "claude_cli")
+          return {
+            provider: provider as LLMProvider,
+            apiKey: "",
+            model: settings.claude_cli_model_name || providerMeta?.defaultModelName || "",
+            maxConcurrency: parseConcurrency(settings.claude_cli_max_concurrency),
+          }
+        }
         return null
       })
       .filter((provider): provider is NonNullable<typeof provider> => provider !== null)
@@ -109,9 +121,7 @@ export function getAnalyzeConcurrency(settings: SettingsMap): number {
   const { providers } = getLLMSettings(settings)
   for (const config of providers) {
     if (!config.model) continue
-    const hasCredentials =
-      config.provider === "openai_compatible" ? Boolean(config.baseUrl) : Boolean(config.apiKey)
-    if (!hasCredentials) continue
+    if (!isProviderConfigured(config)) continue
     return config.maxConcurrency ?? 1
   }
   return 1

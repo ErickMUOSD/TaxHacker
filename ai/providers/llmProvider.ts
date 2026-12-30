@@ -3,8 +3,10 @@ import { ChatGoogleGenerativeAI } from "@langchain/google-genai"
 import { ChatMistralAI } from "@langchain/mistralai"
 import { BaseMessage, HumanMessage } from "@langchain/core/messages"
 import type { AnalyzeAttachment } from "@/ai/attachments"
+import { runClaudeCli } from "@/lib/claude-cli"
+import { isProviderConfigured } from "@/lib/llm-providers"
 
-export type LLMProvider = "openai" | "google" | "mistral" | "openai_compatible"
+export type LLMProvider = "openai" | "google" | "mistral" | "openai_compatible" | "claude_cli"
 
 export interface LLMConfig {
   provider: LLMProvider
@@ -53,6 +55,16 @@ function extractErrorInfo(error: unknown): {
 
 async function requestLLMUnified(config: LLMConfig, req: LLMRequest): Promise<LLMResponse> {
   try {
+    if (config.provider === "claude_cli") {
+      const output = await runClaudeCli({
+        model: config.model,
+        prompt: req.prompt,
+        schema: req.schema!,
+        attachments: req.attachments,
+      })
+      return { output: output as Record<string, string>, provider: config.provider }
+    }
+
     const temperature = 0
     let model: LLMModel
     if (config.provider === "openai") {
@@ -174,6 +186,25 @@ const TINY_TEST_IMAGE_BASE64 =
 
 export async function testLLMProvider(config: LLMConfig): Promise<LLMTestResult> {
   try {
+    if (config.provider === "claude_cli") {
+      const output = await runClaudeCli({
+        model: config.model,
+        prompt: "Reply with the single word: ok",
+        schema: {
+          type: "object",
+          properties: { reply: { type: "string" } },
+          required: ["reply"],
+          additionalProperties: false,
+        },
+        attachments: [{ contentType: "image/png", base64: TINY_TEST_IMAGE_BASE64 }],
+      })
+      return {
+        success: true,
+        supportsVision: true,
+        message: `Model responded: "${String(output.reply).trim().slice(0, 100)}"`,
+      }
+    }
+
     const temperature = 0
     let model: LLMModel
     if (config.provider === "openai") {
@@ -254,7 +285,7 @@ export async function requestLLM(settings: LLMSettings, req: LLMRequest): Promis
       console.info("Skipping provider:", config.provider, "(no model)")
       continue
     }
-    if (config.provider === "openai_compatible" ? !config.baseUrl : !config.apiKey) {
+    if (!isProviderConfigured(config)) {
       console.info("Skipping provider:", config.provider, "(not configured)")
       continue
     }

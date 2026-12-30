@@ -12,6 +12,9 @@ services:
       - UPLOAD_PATH=/app/data/uploads
       - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-taxhacker}
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:-}
+      # Credentials for the Claude Code CLI provider (set one)
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - CLAUDE_CODE_OAUTH_TOKEN=${CLAUDE_CODE_OAUTH_TOKEN:-}
     volumes:
       - ./data:/app/data
     restart: unless-stopped
